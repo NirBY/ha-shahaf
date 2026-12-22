@@ -43,9 +43,24 @@ Copy the `custom_components/shahaf` directory to
 The release ZIP contains `custom_components/shahaf` and can be extracted into
 the Home Assistant configuration directory. HACS itself is optional.
 
-Add the integration again for each additional class. Existing classes are
-detected to prevent duplicate entities. Upgrades preserve configuration and
-entity IDs; replace only the integration directory and restart Home Assistant.
+### Preferred schools and classes
+
+Add one entry per class. Select **Mark this school and class as preferred**
+when choosing a class. Multiple classes can be preferred. Existing entries
+default to preferred. If your preferences identify one school or campus,
+Home Assistant suggests it the next time you add a class. Each entity exposes
+the `preferred` attribute. These settings are local to Home Assistant and
+leave favorites in the phone app unchanged.
+
+Under **Settings → Devices & services → Shahaf Timetable**, select the entry.
+
+- **Configure** lets you mark or clear the preference and set the refresh interval.
+  Clearing the preference keeps the timetable and alerts active.
+- **⋮ → Reconfigure** changes the school, campus, class or label. Leave both
+  login fields blank to reuse saved credentials. Entity IDs stay the same,
+  so connected automations follow the new class. Check any fixed dashboard labels.
+- **⋮ → Delete** removes that entry and its entities. Remove any automations
+  and history helpers you created for that class separately.
 
 ## Entities
 
@@ -74,7 +89,17 @@ Select the desired calendars there. For a dashboard, edit a Calendar card and
 add each class's desired calendar entity; use the entity picker because names depend
 on your labels. Choose All data alone to avoid duplicating the separate calendars.
 
-### Cancellation alerts (GreenAPI blueprint)
+### WhatsApp alerts for lesson changes
+
+[Import the lesson-change blueprint](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fraw.githubusercontent.com%2FNirBY%2Fha-shahaf%2Fmain%2Fblueprints%2Fautomation%2Fshahaf%2Flesson_changes_greenapi.yaml)
+to receive a Hebrew digest of new or edited schedule changes, including
+cancellations and substitutions. A withdrawn notice prompts a schedule review.
+Choose one **Schedule changes** sensor per automation. The first snapshot is
+silent by default. Add a dedicated 255-character Text helper per class for
+catch-up after downtime. See [setup and delivery details](docs/lesson-change-alerts.md).
+Replace the cancellation-only automation for that recipient to avoid duplicates.
+
+### Cancellation-only alerts
 
 [Import the cancellation blueprint](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fraw.githubusercontent.com%2FNirBY%2Fha-shahaf%2Fmain%2Fblueprints%2Fautomation%2Fshahaf%2Fcancellation_greenapi.yaml).
 Create one automation per class, select its **Schedule changes** sensor, enter
@@ -90,7 +115,7 @@ backfill cancellations published while HA was stopped. A changed or removed and
 later republished notice can send another alert. Detection follows the configured
 refresh interval (15 minutes by default). Delivery depends on GreenAPI connectivity.
 
-Each configured class creates:
+### Entities per class
 
 | Entity | Contents |
 | --- | --- |
@@ -99,6 +124,7 @@ Each configured class creates:
 | Schedule changes sensor | Dated replacement, cancellation and other notices as published by the school |
 | Exams / Events / Notices sensors | Published entries with dates and original text |
 | Lessons calendar | Timed slots, including all parallel subjects and published notes |
+| Changes calendar | Published class changes, timed when their periods match the timetable |
 | Events calendar | Exams and events; matched timetable times when available, otherwise all-day |
 | All data calendar | Lessons, changes, exams, events and dated notices; undated notices in descriptions |
 | Last refresh sensor / Refresh button | Data freshness and manual refresh |
@@ -108,10 +134,12 @@ The default refresh interval is **15 minutes**. Change it under the integration'
 without making additional API calls. All school dates and times use
 **Asia/Jerusalem**, including daylight-saving time.
 
-When a connection fails, entities become unavailable and retain their last
-successful attributes with `data_stale: true`. A failed request is never treated
-as an empty school day. Invalid credentials open Home Assistant's reauthentication
-flow. An unpublished date has an unknown count, rather than a fabricated zero.
+Temporary connection and server errors get one retry. If the current week fails,
+entities become unavailable and retain their last successful attributes with
+`data_stale: true`. If only the following week fails, the current week stays
+available. The timetable's `next_week_status` reports `available`, `unpublished`
+or `unavailable`. A missing changes feed pauses change alerts. Invalid credentials
+open Home Assistant's reauthentication flow. Unpublished dates have unknown counts.
 
 ## What the data means
 
@@ -125,8 +153,9 @@ Missing bell times remain missing and are omitted from the timed calendar.
 School events and changes use timetable start/end times when one explicit period
 range can be matched completely to that class on the same date. Explicitly all-day
 events, missing times, and ambiguous ranges stay all-day; no times are invented.
-Original period information is kept in the description. Multiple events grouped by Shahaf on one day remain
-together. An exam may appear under **Events** if the school publishes it there.
+The description includes the original periods. When the school groups several
+activities under one date, each clearly identified activity gets its own calendar
+entry and time range. An exam may appear under **Events** if published there.
 
 The first version understands the Hebrew presentation format currently returned
 by the app. Unknown timetable layouts fail visibly instead of silently becoming

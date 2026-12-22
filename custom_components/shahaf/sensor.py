@@ -33,6 +33,12 @@ class ShahafSensor(ShahafEntity, SensorEntity):
         )
 
     @property
+    def available(self):
+        return super().available and (
+            self.key != "changes" or self.coordinator.data["changes_available"]
+        )
+
+    @property
     def native_value(self):
         data = self.coordinator.data
         if self.key == "last_refresh":
@@ -49,6 +55,7 @@ class ShahafSensor(ShahafEntity, SensorEntity):
         attrs = super().extra_state_attributes
         data = self.coordinator.data
         if self.key == "timetable":
+            attrs["next_week_status"] = data["next_week_status"]
             attrs["schedule"] = compact_schedule(data["days"])
             attrs["coverage_start"] = min(day["date"] for day in data["days"])
             attrs["coverage_end"] = max(day["date"] for day in data["days"])
@@ -60,5 +67,9 @@ class ShahafSensor(ShahafEntity, SensorEntity):
             attrs["published"] = day is not None
             attrs["lessons"] = day["lessons"] if day else []
         elif self.key != "last_refresh":
+            if self.key == "changes":
+                attrs["changes_available"] = data["changes_available"]
+                if not data["changes_available"]:
+                    return attrs
             attrs["items"] = data[self.key]
         return attrs

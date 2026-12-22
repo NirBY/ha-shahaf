@@ -19,15 +19,25 @@
       },
       "class": {
         "title": "Choose class",
-        "description": "This is a class timetable, including parallel groups and school notes. Add another entry for each additional class.",
+        "description": "This timetable includes parallel groups and school notes. Add an entry for each class. You can change the preferred setting later under Configure.",
         "data": {
           "class_id": "Class",
-          "name": "Label (optional, for example the child’s name)"
+          "name": "Label (optional, for example the child’s name)",
+          "preferred": "Mark this school and class as preferred"
         }
       },
       "reauth_confirm": {
         "title": "Reconnect to Shahaf",
         "data": {
+          "username": "Username",
+          "password": "Password"
+        }
+      },
+      "reconfigure": {
+        "title": "Edit school and class",
+        "description": "Leave both login fields empty to keep your saved credentials or enter both to change accounts. Existing entities and automations will follow the new class. Check the label too.",
+        "data": {
+          "school_id": "School ID (Semel)",
           "username": "Username",
           "password": "Password"
         }
@@ -37,20 +47,24 @@
       "invalid_auth": "The login was rejected. Check the username and password.",
       "cannot_connect": "Unable to read the published timetable. Please try again.",
       "school_not_found": "This school or campus is not available to the account.",
-      "no_data": "The school has not published data for this selection."
+      "no_data": "The school has not published data for this selection.",
+      "credentials_required": "Enter both the username and password."
     },
     "abort": {
       "already_configured": "This class is already configured.",
-      "reauth_successful": "Credentials updated."
+      "reauth_successful": "Credentials updated.",
+      "reconfigure_successful": "School and class updated."
     }
   },
   "options": {
     "step": {
       "init": {
-        "title": "Refresh settings",
+        "title": "Preferences and refresh settings",
         "data": {
-          "scan_interval": "Refresh interval (minutes, 5–1440)"
-        }
+          "scan_interval": "Refresh interval (minutes, 5–1440)",
+          "preferred": "Mark this school and class as preferred"
+        },
+        "description": "Home Assistant suggests your preferred school for another class when the choice is unambiguous. Clearing the mark keeps this timetable active. Use Reconfigure to change classes or Delete to remove this connection."
       }
     }
   },

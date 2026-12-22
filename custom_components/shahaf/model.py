@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import re
 from datetime import date, datetime, time, timedelta
+from itertools import pairwise
 from typing import Any
 from zoneinfo import ZoneInfo
 
@@ -126,6 +127,25 @@ def _slot(row: dict, day: date) -> dict | None:
     }
 
 
+def _event_texts(elements: list[dict], details: list[str]) -> list[list[str]]:
+    """Split a day's events only when the app marks distinct event titles."""
+    titles = []
+    for index, element in enumerate(elements):
+        if not isinstance(element, dict) or not str(element.get("t") or "").strip():
+            continue
+        style = element.get("s")
+        if not isinstance(style, dict):
+            continue
+        # Titles are bold at size 17. Teacher headings are also bold, without that size.
+        fields = str(style.get("s", "")).split(":")
+        if len(fields) > 7 and fields[5] == "bold" and fields[7] == "17":
+            titles.append(index)
+    if len(titles) < 2 or text_parts(elements[: titles[0]]):
+        return [details]
+    titles.append(len(elements))
+    return [text_parts(elements[start:end]) for start, end in pairwise(titles)]
+
+
 def parse_week(payload: dict, requested: date) -> dict[str, Any]:
     """Keep explicit dates and notes. Do not repeat lessons beyond returned dates."""
     views = payload.get("views")
@@ -179,13 +199,15 @@ def parse_week(payload: dict, requested: date) -> dict[str, Any]:
                     context_date = row_date
                 if not details:
                     continue
-                result[category].append(
-                    {
-                        "date": context_date.isoformat() if context_date else None,
-                        "heading": heading,
-                        "text": "\n".join(details),
-                    }
-                )
+                groups = _event_texts(row["i"], details) if category == "events" else [details]
+                for group in groups:
+                    result[category].append(
+                        {
+                            "date": context_date.isoformat() if context_date else None,
+                            "heading": heading,
+                            "text": "\n".join(group),
+                        }
+                    )
     return result
 
 

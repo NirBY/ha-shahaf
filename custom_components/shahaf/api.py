@@ -27,6 +27,10 @@ class NoData(ShahafError):
     """The school has not published the requested data."""
 
 
+class TemporaryFailure(ShahafError):
+    """A transient connection failure or server outage on a read request."""
+
+
 class ShahafClient:
     """Share Home Assistant's HTTP session and keep the token only in memory."""
 
@@ -51,10 +55,14 @@ class ShahafClient:
             ) as response:
                 if response.status in (401, 403):
                     raise InvalidAuth("Authentication rejected")
+                if response.status in (408, 500, 502, 503, 504):
+                    raise TemporaryFailure(f"Shahaf returned HTTP {response.status}")
                 if response.status != 200:
                     raise ShahafError(f"Shahaf returned HTTP {response.status}")
                 data = await response.json()
-        except (aiohttp.ClientError, TimeoutError, ValueError):
+        except (aiohttp.ClientConnectionError, aiohttp.ClientPayloadError, TimeoutError):
+            raise TemporaryFailure("Shahaf connection interrupted") from None
+        except (aiohttp.ClientError, ValueError):
             raise ShahafError("Unable to read Shahaf's response") from None
         if isinstance(data, dict) and data.get("Status") == "failed":
             code = data.get("Error")
@@ -108,10 +116,15 @@ class ShahafClient:
 
     async def timetable(self, campus_code: int, class_id: int, week: date) -> dict[str, Any]:
         """Read the app's dated views without registering a push-notification device."""
-        data = await self._authenticated(
-            f"view/{self.school_id}/{int(campus_code)}/appdata/",
-            {"clsid": int(class_id), "date": week.strftime("%Y%m%d")},
-        )
+        path = f"view/{self.school_id}/{int(campus_code)}/appdata/"
+        params = {"clsid": int(class_id), "date": week.strftime("%Y%m%d")}
+        try:
+            data = await self._authenticated(path, params)
+        except TemporaryFailure:
+            # One bounded retry for an idempotent read. Never retry bad credentials,
+            # a rate limit, a missing week or an unexpected timetable format here.
+            await asyncio.sleep(2)
+            data = await self._authenticated(path, params)
         if not isinstance(data, dict) or not isinstance(data.get("views"), list):
             raise ShahafError("Invalid timetable response")
         return data

@@ -1,0 +1,192 @@
+blueprint:
+  name: Shahaf lesson changes via GreenAPI
+  description: >-
+    Send one Hebrew WhatsApp digest when Shahaf adds, edits or withdraws
+    schedule changes for today or later. Includes cancellations and substitutions.
+    Use one automation per class. Choose the Schedule changes sensor, not the timetable.
+    For catch-up across restarts, assign a dedicated Text helper with max length 255.
+  domain: automation
+  source_url: https://raw.githubusercontent.com/NirBY/ha-shahaf/main/blueprints/automation/shahaf/lesson_changes_greenapi.yaml
+  input:
+    changes_sensor:
+      name: Shahaf Schedule changes sensor
+      selector:
+        entity:
+          filter:
+            integration: shahaf
+            domain: sensor
+    recipient:
+      name: WhatsApp number with country code
+      description: For example, +12025550123.
+      selector:
+        text: {}
+    class_label:
+      name: Optional child or class label
+      description: Leave blank to follow the Shahaf device name.
+      default: ""
+      selector:
+        text: {}
+    notify_action:
+      name: GreenAPI notification action
+      default: notify.greenapi
+      selector:
+        text: {}
+    history_helper:
+      name: Optional Text helper for restart catch-up
+      description: >-
+        A separate input_text helper for each automation, minimum 0, maximum 255,
+        with no fixed initial value. Leave blank to compare live refreshes only.
+      default: ""
+      selector:
+        entity:
+          filter:
+            domain: input_text
+    send_initial:
+      name: Send current notices once when initializing an empty helper
+      description: >-
+        Requires a history helper. Otherwise the initial snapshot is silent.
+        Clearing the helper allows a new initial digest.
+      default: false
+      selector:
+        boolean: {}
+mode: queued
+max: 20
+variables:
+  changes_sensor: !input changes_sensor
+  recipient: !input recipient
+  class_label: !input class_label
+  history_helper: !input history_helper
+  send_initial: !input send_initial
+triggers:
+  - trigger: state
+    entity_id: !input changes_sensor
+  - trigger: homeassistant
+    event: start
+actions:
+  - variables:
+      phone: "{{ recipient | string | regex_replace('[+ ()-]', '') }}"
+      live: "{{ trigger is defined and trigger.platform | default('') == 'state' }}"
+      active: >-
+        {{ dict(trigger.to_state.attributes) if live and trigger.to_state is not none
+           else dict(states[changes_sensor].attributes) if has_value(changes_sensor) else {} }}
+      previous: >-
+        {{ dict(trigger.from_state.attributes)
+           if live and trigger.from_state is not none else {} }}
+  - condition: template
+    value_template: >-
+      {{ phone | string | regex_match('^[1-9][0-9]{6,14}$')
+         and has_value(changes_sensor)
+         and (not live or (trigger.to_state is not none and
+                           trigger.to_state.state not in ['unknown', 'unavailable']))
+         and not active.get('data_stale', false) and active.get('changes_available', true)
+         and active.get('items') is not none
+         and (not history_helper or (state_attr(history_helper, 'max') | int(0) >= 40
+              and states(history_helper) != 'unavailable')) }}
+  - variables:
+      today: "{{ (active.get('last_update') or now().isoformat())[:10] }}"
+      label: >-
+        {% set name = class_label | trim or device_attr(changes_sensor, 'name_by_user')
+           or device_attr(changes_sensor, 'name') or '' %}
+        {% set name = name | regex_replace('^Shahaf ', '') %}
+        {% set grade = active.get('class_name', '') %}
+        {% if grade and grade | regex_replace('[ -]', '') not in name | regex_replace('[ -]', '') %}
+          {{ (name ~ ' · ' if name else '') ~ 'כיתה ' ~ grade }}
+        {% else %}
+          {{ name or changes_sensor }}
+        {% endif %}
+      # Each token identifies one notice. Retain the date so expired entries
+      # can roll out of a restored snapshot silently, even after a restart.
+      snapshots: >-
+        {% set result = namespace(rows=[]) %}
+        {% for attrs in [previous, active] %}
+          {% set row = namespace(records=[], keys=[]) %}
+          {% for item in attrs.get('items', []) or [] %}
+            {% if item.get('date') and item.date >= today and item.get('text') %}
+              {% set identity = [item.date, item.get('heading', ''), item.text] %}
+              {% set key = item.date | replace('-', '') ~ (identity | to_json | sha256)[:9] %}
+              {% if key not in row.keys %}
+                {% set row.keys = row.keys + [key] %}
+                {% set row.records = row.records + [dict(key=key, item=item)] %}
+              {% endif %}
+            {% endif %}
+          {% endfor %}
+          {% set result.rows = result.rows + [row.records] %}
+        {% endfor %}
+        {{ result.rows }}
+      stored: "{{ states(history_helper) if history_helper else '' }}"
+      # Changing school, campus or class starts a new baseline without
+      # interpreting the old class's notices as cancellations or withdrawals.
+      scope: >-
+        {{ 'c' ~ ([active.get('school_id'), active.get('campus_code'),
+                     active.get('class_id')] | to_json | sha256)[:8] ~ ':' }}
+      comparable: >-
+        {{ previous.get('items') is not none and previous.get('changes_available', true)
+           and not previous.get('data_stale', false)
+           and previous.get('school_id') == active.get('school_id')
+           and previous.get('campus_code') == active.get('campus_code')
+           and previous.get('class_id') == active.get('class_id') }}
+      keys: "{{ snapshots[1] | map(attribute='key') | sort | list }}"
+      fingerprint: "{{ 'v1:' ~ scope ~ (keys | join(',')) }}"
+      snapshot: >-
+        {{ fingerprint if not history_helper or fingerprint | length <= state_attr(history_helper, 'max')
+           else 'bulk:' ~ scope ~ (fingerprint | sha256)[:24] }}
+      # In bulk mode compare the raw live snapshots. If HA was offline and
+      # the snapshot changed, send a single review reminder, not the backlog.
+      old_keys: >-
+        {% if stored.startswith('v1:' ~ scope) %}
+          {{ stored.split(':')[-1].split(',') | reject('equalto', '') | list }}
+        {% elif history_helper and send_initial and stored in ['', 'unknown'] %}
+          {{ [] }}
+        {% elif comparable and (stored in ['', 'unknown'] or stored.startswith('bulk:' ~ scope)) %}
+          {{ snapshots[0] | map(attribute='key') | list }}
+        {% else %}
+          {{ keys }}
+        {% endif %}
+      added: >-
+        {{ snapshots[1] | rejectattr('key', 'in', old_keys) | map(attribute='item') | list }}
+      withdrawn: >-
+        {% set ns = namespace(keys=[]) %}
+        {% for key in old_keys if key not in keys and key[:8] >= today | replace('-', '') %}
+          {% set ns.keys = ns.keys + [key] %}
+        {% endfor %}
+        {{ ns.keys }}
+      review: >-
+        {{ stored.startswith('bulk:' ~ scope) and snapshot != stored
+           and not comparable and not added and not withdrawn }}
+  - condition: template
+    value_template: "{{ not history_helper or stored != snapshot }}"
+  - if: "{{ added | length > 0 or withdrawn | length > 0 or review }}"
+    then:
+      - action: !input notify_action
+        data:
+          target:
+            - "{{ phone }}@c.us"
+          title: "שחף — שינויים במערכת — {{ label }}"
+          message: |-
+            {{ label }}
+            {% for item in added %}
+            {% if item.text | regex_search('(?m)^ *(?:ביטול (?:שיעור|שעור)(?:ים)?|(?:שיעור|שעור)(?:ים)?[0-9 -]*בוטל(?:ו)?) *$') -%}
+            ❌ ביטול שיעור
+            {%- elif item.text | regex_search('ממלאת? מקום|מורה מחליפ|מילוי מקום') -%}
+            🔄 החלפת מורה
+            {%- else -%}
+            📅 שינוי במערכת
+            {%- endif %} · {{ item.date }}{% if item.get('heading') %} · {{ item.heading }}{% endif %}
+            {{ item.text }}
+            {% endfor %}
+            {% if withdrawn -%}
+            {{ withdrawn | length }} מההודעות הקודמות השתנו או הוסרו. יש לבדוק את השיבוץ המעודכן ביומן.
+            {% for record in snapshots[0] if record.key in withdrawn -%}
+            • {{ record.item.date }} · {{ record.item.get('heading', '') }}
+            {% endfor %}
+            {% elif review -%}
+            רשימת השינויים עודכנה. יש לבדוק את השיבוץ המעודכן ביומן.
+            {% endif -%}
+            הודעות בית הספר עשויות להתייחס לקבוצות מסוימות בכיתה.
+  - if: "{{ history_helper != '' }}"
+    then:
+      - action: input_text.set_value
+        target:
+          entity_id: "{{ history_helper }}"
+        data:
+          value: "{{ snapshot }}"

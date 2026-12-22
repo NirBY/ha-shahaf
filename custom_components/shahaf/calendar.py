@@ -32,6 +32,12 @@ class ShahafCalendar(ShahafEntity, CalendarEntity):
         super().__init__(coordinator, key)
         self.key = key
 
+    @property
+    def available(self):
+        return super().available and (
+            self.key != "changes" or self.coordinator.data["changes_available"]
+        )
+
     def _events(self):
         labels = calendar_labels(
             self.coordinator.calendar_translations, self.coordinator.hass.config.language

@@ -7,6 +7,9 @@ async def async_get_config_entry_diagnostics(hass, entry):
     return {
         "version": entry.version,
         "last_update_success": coordinator.last_update_success,
+        "last_failure": coordinator.last_failure,
+        "next_week_status": data.get("next_week_status"),
+        "changes_available": data.get("changes_available"),
         "refresh_minutes": coordinator.update_interval.total_seconds() / 60,
         "fetched_at": data.get("fetched_at"),
         "source_updated_at": data.get("source_updated_at"),

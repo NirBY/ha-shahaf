@@ -1,8 +1,20 @@
 # Shahaf Timetable validation
 
-Verified on 22 November 2026.
+## Version 0.3.0
 
-## First install and initialization
+47 automated tests passed locally. Coverage includes first install, saving
+multiple preferences, reconfiguring a class while keeping entity IDs, clearing
+a preference and removing an entry. Notification tests use a simulated notifier
+to check additions, edits, withdrawals, duplicate suppression and recovery after
+downtime. They do not establish WhatsApp delivery.
+
+Additional checks cover a missing changes tab, temporary connection failures,
+partial timetable availability and multiple events grouped under one date.
+The parser was also checked against the Android app for two classes.
+
+## Original installation on 22 November 2026
+
+### First install and initialization
 
 - Passed the complete Home Assistant setup flow: credentials → campus → class.
 - Created two distinct class entries on Home Assistant 2026.11.2.
@@ -12,7 +24,7 @@ Verified on 22 November 2026.
 - Retrieved the lesson calendars through Home Assistant's calendar API.
 - Verified manual refresh and fresh state attributes.
 
-## Automated checks
+### Original automated checks
 
 16 tests passed against Home Assistant 2026.2.3 with the Windows test launcher.
 Coverage includes the full setup and reload lifecycle, duplicate classes,

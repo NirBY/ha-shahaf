@@ -51,7 +51,7 @@ actions:
         {% for item in trigger.to_state.attributes.get('items', []) %}
           {% if item not in old and item.get('date')
                 and item.date >= now().date().isoformat()
-                and item.text | regex_search('(?m)^(?:ביטול (?:שיעור|שעור)(?:ים)?|(?:שיעור|שעור)(?:ים)?[0-9 \-]*בוטל(?:ו)?)\s*$', ignorecase=true) %}
+                and item.text | regex_search('(?m)^(?:ביטול (?:שיעור|שעור)(?:ים)?|(?:שיעור|שעור)(?:ים)?[0-9 -]*בוטל(?:ו)?) *$', ignorecase=true) %}
             {% set ns.items = ns.items + [item] %}
           {% endif %}
         {% endfor %}
