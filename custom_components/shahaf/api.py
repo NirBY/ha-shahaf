@@ -32,7 +32,7 @@ class TemporaryFailure(ShahafError):
 
 
 class ShahafClient:
-    """Share Home Assistant's HTTP session and keep the token only in memory."""
+    """Share Home Assistant's HTTP session and keep login details only in memory."""
 
     def __init__(
         self, session: aiohttp.ClientSession, username: str, password: str, school_id: str
@@ -42,6 +42,7 @@ class ShahafClient:
         self.password = password
         self.school_id = school_id
         self._token: str | None = None
+        self._tz: str | None = None
         self._auth_lock = asyncio.Lock()
 
     async def _request(self, path: str, params: dict[str, Any] | None = None) -> Any:
@@ -74,7 +75,7 @@ class ShahafClient:
         return data
 
     async def authenticate(self) -> dict[str, Any]:
-        """Validate the account; do not retain names or national identity numbers."""
+        """Keep the session token and matching receiver identifier in memory."""
         async with self._auth_lock:
             data = await self._request(
                 "user/authstudent/",
@@ -85,16 +86,58 @@ class ShahafClient:
             if not data["Token"]:
                 raise InvalidAuth("Login did not return a session")
             self._token = data["Token"]
+            tz = data.get("Tz")
+            if type(tz) is int:
+                tz = str(tz)  # A shared login may identify itself with zero.
+            self._tz = tz if isinstance(tz, str) else None
             return data.get("Student") or {}
 
-    async def _authenticated(self, path: str, params: dict[str, Any] | None = None) -> Any:
+    async def _authenticated(
+        self, path: str, params: dict[str, Any] | None = None, *, include_tz: bool = False
+    ) -> Any:
+        async def send() -> Any:
+            # Rebuild both fields after reauthentication to keep them paired.
+            query = {**(params or {}), "token": self._token}
+            if include_tz:
+                if not self._tz:
+                    raise ShahafError("Login did not return a receiver identifier")
+                query["tz"] = self._tz
+            return await self._request(path, query)
+
         if self._token is None:
             await self.authenticate()
         try:
-            return await self._request(path, {**(params or {}), "token": self._token})
+            return await send()
         except InvalidAuth:
             await self.authenticate()
-            return await self._request(path, {**(params or {}), "token": self._token})
+            return await send()
+
+    async def create_receiver(self, app_id: str) -> None:
+        """Create a separate notification receiver for this installation."""
+        data = await self._authenticated(
+            "settings/0/0/create/", {"appid": app_id, "platform": 2, "appt": 1}
+        )
+        if not isinstance(data, dict) or data.get("Status") != "success":
+            raise ShahafError("Shahaf did not confirm receiver creation")
+
+    async def set_receiver(
+        self, campus_code: int, class_id: int, app_id: str, device_token: str, enabled: bool
+    ) -> None:
+        """Enable or disable notifications for the selected internal class ID."""
+        data = await self._authenticated(
+            f"settings/{self.school_id}/{int(campus_code)}/appprms/",
+            {
+                "appid": app_id,
+                "cid": int(class_id),
+                "devtkn": device_token,
+                "msg": "1" if enabled else "0",
+                "platform": 2,
+                "appt": 1,
+            },
+            include_tz=True,
+        )
+        if not isinstance(data, dict) or data.get("Status") != "success":
+            raise ShahafError("Shahaf did not confirm receiver settings")
 
     async def schools(self) -> list[dict[str, Any]]:
         """List the campuses associated with the supplied ministry school ID."""

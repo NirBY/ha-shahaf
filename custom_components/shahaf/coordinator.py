@@ -36,6 +36,9 @@ class ShahafCoordinator(DataUpdateCoordinator[dict]):
         self.entry = entry
         self.calendar_translations: dict[str, dict[str, str]] = {}
         self.last_failure: str | None = None
+        self.receiver = None
+        self.push_status = "disabled"
+        self.last_push_at: str | None = None
 
     async def _week(self, week):
         payload = await self.client.timetable(

@@ -1,14 +1,28 @@
 # Shahaf Timetable for Home Assistant
 
-<img src="custom_components/shahaf/brand/icon.png" alt="Shahaf Timetable app icon" width="96" height="96">
+English · [עברית](README.he.md) · [العربية](README.ar.md) · [Русский](README.ru.md) · [Українська](README.uk.md)
 
 Unofficial integration for **שחף מערכת שעות**, the Android app
 `com.shahafsoft.timetableapp`. Connect directly to Shahaf with the app's student
-login. A connected phone is only needed for development research, not normal use.
+login. The integration works with your phone disconnected.
+
+Home Assistant polls Shahaf every **15 minutes** by default. Under **Configure**,
+choose an interval from 5 to 1440 minutes per class, or use **Refresh** to
+check immediately. You can also enable [direct notifications](docs/direct-notifications.md)
+to fetch the latest data when a school notification arrives. A WhatsApp
+automation can send alerts when the refreshed data shows a change.
+
+## Languages
+
+Setup, preferences, entity names and calendar labels are available in English,
+Hebrew, Arabic, Russian and Ukrainian. Home Assistant uses your profile language
+for setup forms. Shared calendar titles use the server language. Choose the
+WhatsApp alert language separately in each automation. Names, subjects, period
+headings and school notices keep their original wording.
 
 ## Install
 
-Requires Home Assistant **2026.2 or newer**. Setup is available in English and Hebrew.
+Requires Home Assistant **2026.2 or newer**.
 
 ### Marketplace (Home Assistant 2026.11 and newer)
 
@@ -33,8 +47,7 @@ repository format. See the [official Marketplace guide](https://www.home-assista
 
 This repository supports HACS custom installation. It is not yet included in
 HACS's default searchable catalog. Default-catalog inclusion needs a separate
-submission and review. The integration includes its own brand images, which
-satisfy the HACS Brands check without a separate Brands repository submission.
+submission and review.
 
 ### Manual installation
 
@@ -62,6 +75,21 @@ Under **Settings → Devices & services → Shahaf Timetable**, select the entry
 - **⋮ → Delete** removes that entry and its entities. Remove any automations
   and history helpers you created for that class separately.
 
+## Direct notifications and automatic refresh
+
+The optional Firebase receiver runs in Home Assistant. Each class gets an
+independent subscription. It works with the phone off and leaves the phone's
+notification settings alone. Scheduled checks continue as a backup.
+
+Supply the Shahaf project's Firebase **client** configuration in
+`/config/shahaf_firebase.json`. Then turn on **Refresh on direct Shahaf
+notifications** during class selection or under **Configure**. This option
+defaults to off. See the [setup and verification guide](docs/direct-notifications.md).
+
+The **Last refresh** sensor reports `push_status` and `last_push_at`.
+The first tracks the connection. The second records a notification received
+in the current session. Actual delivery depends on Shahaf and Firebase.
+
 ## Entities
 
 ### Calendars
@@ -74,10 +102,8 @@ lessons and the separate events feed.
 
 The combined **All data** calendar remains available for existing dashboards.
 
-Calendar category labels follow Home Assistant's configured language: English
-or Hebrew, including Updates / עדכונים, Events / אירועים and Changes / שינויים.
-School-provided text and student names remain exactly as published. Unsupported
-languages fall back to English; regional variants fall back to their base language.
+Calendar labels use the base language for regional variants such as `ar-IL`,
+`ru-RU` and `uk-UA`. Missing labels fall back to English.
 All data combines timed lessons, exams, events, schedule changes (including the
 school's cancellation text), and dated notices. Period numbers and the full
 original text are retained in descriptions. Lessons without bell times appear
@@ -92,12 +118,14 @@ on your labels. Choose All data alone to avoid duplicating the separate calendar
 ### WhatsApp alerts for lesson changes
 
 [Import the lesson-change blueprint](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fraw.githubusercontent.com%2FNirBY%2Fha-shahaf%2Fmain%2Fblueprints%2Fautomation%2Fshahaf%2Flesson_changes_greenapi.yaml)
-to receive a Hebrew digest of new or edited schedule changes, including
+to receive a digest of new or edited schedule changes, including
 cancellations and substitutions. A withdrawn notice prompts a schedule review.
 Choose one **Schedule changes** sensor per automation. The first snapshot is
 silent by default. Add a dedicated 255-character Text helper per class for
 catch-up after downtime. See [setup and delivery details](docs/lesson-change-alerts.md).
 Replace the cancellation-only automation for that recipient to avoid duplicates.
+Both blueprints offer an **Alert language** dropdown. Hebrew is the default.
+If you already use a blueprint, re-import it to get the new field.
 
 ### Cancellation-only alerts
 
@@ -129,8 +157,7 @@ refresh interval (15 minutes by default). Delivery depends on GreenAPI connectiv
 | All data calendar | Lessons, changes, exams, events and dated notices; undated notices in descriptions |
 | Last refresh sensor / Refresh button | Data freshness and manual refresh |
 
-The default refresh interval is **15 minutes**. Change it under the integration's
-**Configure** menu (5–1440 minutes). Date-dependent values advance every minute
+Date-dependent values advance every minute
 without making additional API calls. All school dates and times use
 **Asia/Jerusalem**, including daylight-saving time.
 
@@ -157,9 +184,8 @@ The description includes the original periods. When the school groups several
 activities under one date, each clearly identified activity gets its own calendar
 entry and time range. An exam may appear under **Events** if published there.
 
-The first version understands the Hebrew presentation format currently returned
-by the app. Unknown timetable layouts fail visibly instead of silently becoming
-an empty timetable. The upstream API is unofficial and may change.
+The parser reads the Hebrew timetable format returned by the app. An
+unrecognized layout reports an error. The upstream API is unofficial and may change.
 
 ## Adding languages
 
@@ -168,15 +194,16 @@ in the same folder and translate its values, keeping the keys. No calendar logic
 changes are needed. Missing translated keys fall back to English. For translated
 setup forms and entity names, also copy and translate `translations/en.json`
 using Home Assistant's translation format. Restart after adding translation files.
-Event text uses the server language, so all users receive the same event titles;
-school-provided content is not automatically translated.
+For WhatsApp messages, add the language to the `language` selector and the
+`translations` mapping in each blueprint under `blueprints/automation/shahaf`.
 
 ## Credentials and development
 
-Credentials live in Home Assistant's config entry. Session tokens stay in memory.
-Diagnostics contain counts and timestamps only, with no credentials, child names
-or lesson text. The integration does not log credential-bearing URLs, register
-phone notifications, or modify school data.
+The school login lives in Home Assistant's config entry. Shahaf session tokens
+stay in memory. The optional receiver saves its own registration in Home
+Assistant's private storage. Diagnostics exclude credentials, child names
+and lesson text. The integration reads timetable data and manages only its
+own notification registrations.
 
 ```console
 pip install -r requirements-dev.txt
@@ -188,17 +215,6 @@ On Windows use `python run_tests.py -q`; it adapts Unix-only test-framework impo
 and the local event-loop socket pair. Linux CI runs the unmodified Home Assistant
 test framework. Tests use fictional data.
 
-The GitHub workflow also runs Hassfest and all HACS validation checks, including
-Brands.
-
-## App icon
-
-The original icon from the [Shahaf Android app on Google Play](https://play.google.com/store/apps/details?id=com.shahafsoft.timetableapp)
-is bundled in `custom_components/shahaf/brand` at 256 and 512 pixels. It belongs
-to Shahaf Educational Information Systems Ltd and is used to identify the service;
-the integration's MIT license does not grant rights to Shahaf's trademarks or artwork.
-Home Assistant **2026.3 and newer** displays these local brand images. Earlier
-supported versions can still use the integration but may show a placeholder icon.
-See [Home Assistant's local brand image support](https://contributors.home-assistant.io/blog/2026/02/24/brands-proxy-api/).
+The GitHub workflow also runs Hassfest and HACS validation.
 
 Not affiliated with or endorsed by Shahaf or the Ministry of Education.

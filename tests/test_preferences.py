@@ -1,5 +1,7 @@
 """Home Assistant preference, class reassignment and entry lifecycle tests."""
 
+from unittest.mock import patch
+
 import pytest
 from homeassistant.config_entries import SOURCE_RECONFIGURE, SOURCE_USER
 from homeassistant.data_entry_flow import FlowResultType
@@ -7,7 +9,7 @@ from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.shahaf.api import InvalidAuth, ShahafError
-from custom_components.shahaf.const import DOMAIN
+from custom_components.shahaf.const import DOMAIN, FIREBASE_CONFIG_FILE
 
 from .test_setup import DATA
 
@@ -45,6 +47,67 @@ async def edit(hass, entry):
     return await hass.config_entries.flow.async_init(
         DOMAIN, context={"source": SOURCE_RECONFIGURE, "entry_id": entry.entry_id}
     )
+
+
+def push_default(result):
+    return next(
+        (field.default() for field in result["data_schema"].schema if field == "direct_push"),
+        None,
+    )
+
+
+@pytest.mark.parametrize("enable_at_setup", [True, False])
+async def test_direct_push_opt_in_and_removal(hass, client, tmp_path, enable_at_setup):
+    """Both flows offer opt-in with a config file and allow opting out without it."""
+    hass.config.config_dir = str(tmp_path)
+    config = tmp_path / FIREBASE_CONFIG_FILE
+    flow = hass.config_entries.flow
+    options = hass.config_entries.options
+    # Test the flows without starting a notification receiver.
+    with (
+        patch("custom_components.shahaf.async_setup_entry", return_value=True),
+        patch("custom_components.shahaf.async_unload_entry", return_value=True),
+    ):
+        if enable_at_setup:
+            await hass.async_add_executor_job(config.touch)
+        result = await flow.async_init(DOMAIN, context={"source": SOURCE_USER}, data=LOGIN)
+        result = await flow.async_configure(result["flow_id"], {"campus_code": "1"})
+        assert push_default(result) is (False if enable_at_setup else None)
+        selected = {"class_id": "6", "preferred": False}
+        if enable_at_setup:
+            selected["direct_push"] = True
+        result = await flow.async_configure(result["flow_id"], selected)
+        await hass.async_block_till_done()
+        entry = result["result"]
+        assert entry.options["direct_push"] is enable_at_setup
+        if not enable_at_setup:
+            result = await options.async_init(entry.entry_id)
+            assert push_default(result) is None
+            options.async_abort(result["flow_id"])
+            await hass.async_add_executor_job(config.touch)
+        result = await options.async_init(entry.entry_id)
+        assert push_default(result) is enable_at_setup
+        await options.async_configure(result["flow_id"], {"direct_push": True, "scan_interval": 42})
+        await hass.async_block_till_done()
+        assert entry.options["direct_push"] is True
+
+        await hass.async_add_executor_job(config.unlink)
+        result = await edit(hass, entry)
+        result = await flow.async_configure(result["flow_id"], {"school_id": DATA["school_id"]})
+        result = await flow.async_configure(result["flow_id"], {"campus_code": "1"})
+        assert push_default(result) is True
+        await flow.async_configure(result["flow_id"], {"class_id": "6", "name": "Renamed"})
+        await hass.async_block_till_done()
+        assert entry.options == {"preferred": False, "scan_interval": 42, "direct_push": True}
+        result = await options.async_init(entry.entry_id)
+        assert push_default(result) is True
+        await options.async_configure(result["flow_id"], {"direct_push": False})
+        await hass.async_block_till_done()
+        assert entry.options == {"preferred": False, "scan_interval": 42, "direct_push": False}
+        result = await options.async_init(entry.entry_id)
+        assert push_default(result) is None
+        options.async_abort(result["flow_id"])
+        assert await hass.config_entries.async_unload(entry.entry_id)
 
 
 @pytest.mark.parametrize("preferred", [True, False])

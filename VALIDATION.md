@@ -1,5 +1,18 @@
 # Shahaf Timetable validation
 
+## Version 0.4.0
+
+Home Assistant's translation loader resolves the setup, preferences and entity
+strings for Arabic, English, Hebrew, Russian and Ukrainian. Calendar tests check
+regional language codes, and both GreenAPI blueprints run with simulated
+notifiers for each language.
+
+Receiver tests cover two classes, reconnects, duplicate messages, notification
+bursts, class reassignment, removal and scheduled polling during an outage.
+These tests inject notifications into a local client. A live Firebase connection
+and a successful Shahaf registration are separate from delivery of a real
+school message.
+
 ## Version 0.3.0
 
 47 automated tests passed locally. Coverage includes first install, saving

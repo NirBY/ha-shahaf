@@ -132,7 +132,15 @@ async def test_reauth_updates_existing_entry(hass, client):
 
 @pytest.mark.parametrize(
     ("language", "changes_label"),
-    [("en", "Changes"), ("he", "שינויים"), ("he-IL", "שינויים"), ("de", "Changes")],
+    [
+        ("en", "Changes"),
+        ("he", "שינויים"),
+        ("he-IL", "שינויים"),
+        ("ar-IL", "التغييرات"),
+        ("ru-RU", "Изменения"),
+        ("uk_UA", "Зміни"),
+        ("de", "Changes"),
+    ],
 )
 async def test_all_data_calendar_preserves_notices_and_untimed_lessons(
     hass, client, language, changes_label

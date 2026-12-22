@@ -9,24 +9,31 @@ from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.event import async_track_time_interval
 
 from .api import ShahafClient
-from .const import CONF_SCHOOL_ID
+from .const import CONF_DIRECT_PUSH, CONF_SCHOOL_ID
 from .coordinator import ShahafCoordinator
+from .push import DirectReceiver, async_unsubscribe
 
 PLATFORMS = [Platform.SENSOR, Platform.CALENDAR, Platform.BUTTON]
 type ShahafConfigEntry = ConfigEntry[ShahafCoordinator]
 
 
-async def async_setup_entry(hass: HomeAssistant, entry: ShahafConfigEntry) -> bool:
-    client = ShahafClient(
+def _client(hass, entry):
+    return ShahafClient(
         async_get_clientsession(hass),
         entry.data[CONF_USERNAME],
         entry.data[CONF_PASSWORD],
         entry.data[CONF_SCHOOL_ID],
     )
-    coordinator = ShahafCoordinator(hass, entry, client)
+
+
+async def async_setup_entry(hass: HomeAssistant, entry: ShahafConfigEntry) -> bool:
+    coordinator = ShahafCoordinator(hass, entry, _client(hass, entry))
     await coordinator.async_config_entry_first_refresh()
     entry.runtime_data = coordinator
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+    if entry.options.get(CONF_DIRECT_PUSH, False):
+        coordinator.receiver = DirectReceiver(coordinator)
+        coordinator.receiver.start()
 
     @callback
     def update_clock(_now):
@@ -38,4 +45,12 @@ async def async_setup_entry(hass: HomeAssistant, entry: ShahafConfigEntry) -> bo
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: ShahafConfigEntry) -> bool:
-    return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
+    if not await hass.config_entries.async_unload_platforms(entry, PLATFORMS):
+        return False
+    if receiver := entry.runtime_data.receiver:
+        await receiver.async_stop()
+    return True
+
+
+async def async_remove_entry(hass: HomeAssistant, entry: ShahafConfigEntry) -> None:
+    await async_unsubscribe(hass, entry.entry_id, _client(hass, entry))

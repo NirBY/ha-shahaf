@@ -20,6 +20,8 @@ if os.name == "nt":
         pytest_socket.socket_allow_hosts(["127.0.0.1", "::1"])
 
     pytest_socket.disable_socket = _loopback_only
+    # HA's pytest plugin derives its fixture policy from DefaultEventLoopPolicy.
+    asyncio.DefaultEventLoopPolicy = asyncio.WindowsSelectorEventLoopPolicy
     asyncio.set_event_loop_policy(asyncio.WindowsSelectorEventLoopPolicy())
 
 import pytest

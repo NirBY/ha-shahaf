@@ -1,7 +1,7 @@
 blueprint:
   name: Shahaf lesson changes via GreenAPI
   description: >-
-    Send one Hebrew WhatsApp digest when Shahaf adds, edits or withdraws
+    Send one WhatsApp digest when Shahaf adds, edits or withdraws
     schedule changes for today or later. Includes cancellations and substitutions.
     Use one automation per class. Choose the Schedule changes sensor, not the timetable.
     For catch-up across restarts, assign a dedicated Text helper with max length 255.
@@ -31,6 +31,19 @@ blueprint:
       default: notify.greenapi
       selector:
         text: {}
+    language:
+      name: Alert language
+      description: School notices and period headings remain in their original language.
+      default: he
+      selector:
+        select:
+          mode: dropdown
+          options:
+            - {value: he, label: עברית}
+            - {value: en, label: English}
+            - {value: ar, label: العربية}
+            - {value: ru, label: Русский}
+            - {value: uk, label: Українська}
     history_helper:
       name: Optional Text helper for restart catch-up
       description: >-
@@ -57,6 +70,54 @@ variables:
   class_label: !input class_label
   history_helper: !input history_helper
   send_initial: !input send_initial
+  language: !input language
+  translations:
+    he:
+      title: שחף — שינויים במערכת
+      grade: כיתה
+      cancellation: ביטול שיעור
+      substitution: החלפת מורה
+      change: שינוי במערכת
+      withdrawn: הודעות קודמות שהשתנו או הוסרו
+      review: יש לבדוק את השיבוץ המעודכן ביומן.
+      footer: הודעות בית הספר עשויות להתייחס לקבוצות מסוימות בכיתה.
+    en:
+      title: Shahaf — Schedule changes
+      grade: Class
+      cancellation: Lesson cancelled
+      substitution: Substitute teacher
+      change: Schedule change
+      withdrawn: Previous notices changed or removed
+      review: Check the calendar for the updated schedule.
+      footer: School notices may apply only to specific groups in the class.
+    ar:
+      title: Shahaf — تغييرات الجدول الدراسي
+      grade: الصف
+      cancellation: إلغاء حصة
+      substitution: معلم بديل
+      change: تغيير في الجدول
+      withdrawn: إشعارات سابقة عُدّلت أو حُذفت
+      review: راجع التقويم للاطلاع على الجدول المحدّث.
+      footer: قد تخص إشعارات المدرسة مجموعات معينة فقط في الصف.
+    ru:
+      title: Shahaf — Изменения в расписании
+      grade: Класс
+      cancellation: Отмена урока
+      substitution: Замена учителя
+      change: Изменение в расписании
+      withdrawn: Изменено или удалено предыдущих уведомлений
+      review: Проверьте обновлённое расписание в календаре.
+      footer: Сообщения школы могут касаться только отдельных групп в классе.
+    uk:
+      title: Shahaf — Зміни в розкладі
+      grade: Клас
+      cancellation: Скасування уроку
+      substitution: Заміна вчителя
+      change: Зміна в розкладі
+      withdrawn: Змінено або видалено попередніх сповіщень
+      review: Перевірте оновлений розклад у календарі.
+      footer: Повідомлення школи можуть стосуватися лише окремих груп у класі.
+  wording: "{{ translations.get(language, translations.he) }}"
 triggers:
   - trigger: state
     entity_id: !input changes_sensor
@@ -90,7 +151,7 @@ actions:
         {% set name = name | regex_replace('^Shahaf ', '') %}
         {% set grade = active.get('class_name', '') %}
         {% if grade and grade | regex_replace('[ -]', '') not in name | regex_replace('[ -]', '') %}
-          {{ (name ~ ' · ' if name else '') ~ 'כיתה ' ~ grade }}
+          {{ (name ~ ' · ' if name else '') ~ wording.grade ~ ' ' ~ grade }}
         {% else %}
           {{ name or changes_sensor }}
         {% endif %}
@@ -161,28 +222,28 @@ actions:
         data:
           target:
             - "{{ phone }}@c.us"
-          title: "שחף — שינויים במערכת — {{ label }}"
+          title: "{{ wording.title }} — {{ label }}"
           message: |-
             {{ label }}
             {% for item in added %}
             {% if item.text | regex_search('(?m)^ *(?:ביטול (?:שיעור|שעור)(?:ים)?|(?:שיעור|שעור)(?:ים)?[0-9 -]*בוטל(?:ו)?) *$') -%}
-            ❌ ביטול שיעור
+            ❌ {{ wording.cancellation }}
             {%- elif item.text | regex_search('ממלאת? מקום|מורה מחליפ|מילוי מקום') -%}
-            🔄 החלפת מורה
+            🔄 {{ wording.substitution }}
             {%- else -%}
-            📅 שינוי במערכת
+            📅 {{ wording.change }}
             {%- endif %} · {{ item.date }}{% if item.get('heading') %} · {{ item.heading }}{% endif %}
             {{ item.text }}
             {% endfor %}
             {% if withdrawn -%}
-            {{ withdrawn | length }} מההודעות הקודמות השתנו או הוסרו. יש לבדוק את השיבוץ המעודכן ביומן.
+            {{ wording.withdrawn }} ({{ withdrawn | length }}). {{ wording.review }}
             {% for record in snapshots[0] if record.key in withdrawn -%}
-            • {{ record.item.date }} · {{ record.item.get('heading', '') }}
+            • {{ record.item.date }}{% if record.item.get('heading') %} · {{ record.item.heading }}{% endif %}
             {% endfor %}
             {% elif review -%}
-            רשימת השינויים עודכנה. יש לבדוק את השיבוץ המעודכן ביומן.
+            {{ wording.review }}
             {% endif -%}
-            הודעות בית הספר עשויות להתייחס לקבוצות מסוימות בכיתה.
+            {{ wording.footer }}
   - if: "{{ history_helper != '' }}"
     then:
       - action: input_text.set_value

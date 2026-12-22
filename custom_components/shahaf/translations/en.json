@@ -23,7 +23,11 @@
         "data": {
           "class_id": "Class",
           "name": "Label (optional, for example the child’s name)",
-          "preferred": "Mark this school and class as preferred"
+          "preferred": "Mark this school and class as preferred",
+          "direct_push": "Refresh on direct Shahaf notifications"
+        },
+        "data_description": {
+          "direct_push": "Home Assistant receives notifications through Google Firebase without a connected phone. Scheduled checks continue as a backup."
         }
       },
       "reauth_confirm": {
@@ -62,7 +66,11 @@
         "title": "Preferences and refresh settings",
         "data": {
           "scan_interval": "Refresh interval (minutes, 5–1440)",
-          "preferred": "Mark this school and class as preferred"
+          "preferred": "Mark this school and class as preferred",
+          "direct_push": "Refresh on direct Shahaf notifications"
+        },
+        "data_description": {
+          "direct_push": "Home Assistant receives notifications through Google Firebase without a connected phone. Scheduled checks continue as a backup."
         },
         "description": "Home Assistant suggests your preferred school for another class when the choice is unambiguous. Clearing the mark keeps this timetable active. Use Reconfigure to change classes or Delete to remove this connection."
       }

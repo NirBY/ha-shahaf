@@ -66,7 +66,10 @@ class ShahafSensor(ShahafEntity, SensorEntity):
             ).isoformat()
             attrs["published"] = day is not None
             attrs["lessons"] = day["lessons"] if day else []
-        elif self.key != "last_refresh":
+        elif self.key == "last_refresh":
+            attrs["push_status"] = self.coordinator.push_status
+            attrs["last_push_at"] = self.coordinator.last_push_at
+        else:
             if self.key == "changes":
                 attrs["changes_available"] = data["changes_available"]
                 if not data["changes_available"]:

@@ -4,7 +4,7 @@
 or [view its YAML](../blueprints/automation/shahaf/lesson_changes_greenapi.yaml).
 
 Each automation watches one class's **Schedule changes** sensor and sends a
-Hebrew WhatsApp summary through an existing GreenAPI notification action. Changes
+WhatsApp summary through an existing GreenAPI notification action. Changes
 include cancellations, substitutions and other dated notices published under
 school schedule changes. The blueprint can't infer a cancellation from a missing
 timetable entry. A notice may apply to only some teaching groups.
@@ -14,13 +14,17 @@ timetable entry. A notice may apply to only some teaching groups.
 2. Enter the destination number with its country code. The default notifier is
    `notify.greenapi`. It must support WhatsApp chat IDs as a list of targets.
    Keep GreenAPI credentials in the notifier's configuration.
-3. Leave the label blank to use the current device name and class. Enter a label
+3. Choose **Alert language** for this automation. Hebrew is the default.
+   English, Arabic, Russian and Ukrainian are also available. The original
+   school text and period headings are preserved. Re-import the blueprint
+   if the language selector is missing.
+4. Leave the label blank to use the current device name and class. Enter a label
    if you prefer a fixed name.
-4. For catch-up after restarts, create a **Text** helper under **Settings →
+5. For catch-up after restarts, create a **Text** helper under **Settings →
    Devices & services → Helpers**. Set the minimum length to 0 and maximum to 255.
    Leave it empty, without a fixed initial value, and choose it as the history
    helper. Use a separate helper per automation.
-5. Save the automation. The first fresh snapshot establishes a baseline. With a
+6. Save the automation. The first fresh snapshot establishes a baseline. With a
    helper, **Run actions** initializes it immediately. Turn on **Send current
    notices once** before initialization only if you want a real WhatsApp digest
    of current and upcoming notices. Clearing the helper resets that choice.
@@ -32,6 +36,12 @@ that path. Running both automations for one recipient can send duplicate
 cancellation alerts.
 
 ## Delivery and catch-up
+
+Home Assistant checks Shahaf every 15 minutes by default. The class's
+**Configure** menu lets you reduce the interval to 5 minutes. The automation
+runs when the sensor updates. The optional [direct receiver](direct-notifications.md)
+can trigger an earlier refresh for that class. Only changes in the published
+data can generate a WhatsApp digest.
 
 One digest covers changes in the latest refresh. It includes the date, period,
 class and original notice text. An edited or withdrawn notice may trigger a

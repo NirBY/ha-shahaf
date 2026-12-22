@@ -28,11 +28,42 @@ blueprint:
       default: notify.greenapi
       selector:
         text: {}
+    language:
+      name: Alert language
+      description: School notices and period headings remain in their original language.
+      default: he
+      selector:
+        select:
+          mode: dropdown
+          options:
+            - {value: he, label: עברית}
+            - {value: en, label: English}
+            - {value: ar, label: العربية}
+            - {value: ru, label: Русский}
+            - {value: uk, label: Українська}
 mode: queued
 max: 20
 variables:
   class_label: !input class_label
   recipient: !input recipient
+  language: !input language
+  translations:
+    he:
+      title: שחף — ביטול שיעור
+      footer: הודעת בית הספר מתייחסת לכיתה או לקבוצות המפורטות בה.
+    en:
+      title: Shahaf — Lesson cancelled
+      footer: This school notice applies to the class or groups named in it.
+    ar:
+      title: Shahaf — إلغاء حصة
+      footer: ينطبق إشعار المدرسة على الصف أو المجموعات المذكورة فيه.
+    ru:
+      title: Shahaf — Отмена урока
+      footer: Сообщение школы относится к указанному в нём классу или группам.
+    uk:
+      title: Shahaf — Скасування уроку
+      footer: Повідомлення школи стосується зазначеного в ньому класу чи груп.
+  wording: "{{ translations.get(language, translations.he) }}"
 triggers:
   - trigger: state
     entity_id: !input changes_sensor
@@ -63,10 +94,10 @@ actions:
           data:
             target:
               - "{{ recipient | replace('+', '') | replace(' ', '') | replace('-', '') }}@c.us"
-            title: 'שחף — ביטול שיעור — {{ class_label }}'
+            title: "{{ wording.title }} — {{ class_label }}"
             message: >-
-              {{ class_label }} | {{ repeat.item.date }} | {{ repeat.item.heading }}
+              {{ class_label }} | {{ repeat.item.date }}{% if repeat.item.get('heading') %} | {{ repeat.item.heading }}{% endif %}
 
               {{ repeat.item.text }}
 
-              הודעת בית הספר מתייחסת לכיתה או לקבוצות המפורטות בה.
+              {{ wording.footer }}

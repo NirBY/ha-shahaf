@@ -3,6 +3,7 @@
 from datetime import timedelta
 from pathlib import Path
 
+import pytest
 from homeassistant.components.automation.config import AUTOMATION_BLUEPRINT_SCHEMA
 from homeassistant.components.blueprint.models import Blueprint, BlueprintInputs
 from homeassistant.setup import async_setup_component
@@ -83,6 +84,91 @@ async def test_daily_changes_digest_with_edits_and_withdrawals(hass):
     assert "Teacher A" not in calls[-1]["message"]
     await update(hass, [old, replacement])
     assert len(calls) == 3 and "הוסרו" in calls[-1]["message"]
+
+
+@pytest.mark.parametrize(
+    ("language", "title", "grade", "cancel", "substitute", "change", "withdrawn"),
+    [
+        (
+            None,
+            "שחף — שינויים במערכת",
+            "כיתה",
+            "ביטול שיעור",
+            "החלפת מורה",
+            "שינוי במערכת",
+            "הוסרו",
+        ),
+        (
+            "he",
+            "שחף — שינויים במערכת",
+            "כיתה",
+            "ביטול שיעור",
+            "החלפת מורה",
+            "שינוי במערכת",
+            "הוסרו",
+        ),
+        (
+            "en",
+            "Shahaf — Schedule changes",
+            "Class",
+            "Lesson cancelled",
+            "Substitute teacher",
+            "Schedule change",
+            "removed",
+        ),
+        (
+            "ar",
+            "Shahaf — تغييرات الجدول الدراسي",
+            "الصف",
+            "إلغاء حصة",
+            "معلم بديل",
+            "تغيير في الجدول",
+            "حُذفت",
+        ),
+        (
+            "ru",
+            "Shahaf — Изменения в расписании",
+            "Класс",
+            "Отмена урока",
+            "Замена учителя",
+            "Изменение в расписании",
+            "удалено",
+        ),
+        (
+            "uk",
+            "Shahaf — Зміни в розкладі",
+            "Клас",
+            "Скасування уроку",
+            "Заміна вчителя",
+            "Зміна в розкладі",
+            "видалено",
+        ),
+    ],
+)
+async def test_digest_language_and_school_punctuation(
+    hass, language, title, grade, cancel, substitute, change, withdrawn
+):
+    calls = await install(
+        hass, class_label="Student", **({"language": language} if language else {})
+    )
+    await update(hass, [])
+    items = [
+        notice("שעור 1", "Math (A) — ג׳\nביטול שיעור"),
+        notice("שעור 2", "ממלא מקום של\nTeacher B"),
+        notice("", "Room 3"),
+    ]
+    await update(hass, items)
+    assert len(calls) == 1
+    assert calls[0]["title"] == f"{title} — Student · {grade} ז - 6"
+    message, day = calls[0]["message"], items[0]["date"]
+    assert f"❌ {cancel} · {day} · שעור 1\n{items[0]['text']}\n" in message
+    assert f"🔄 {substitute} · {day} · שעור 2\n{items[1]['text']}\n" in message
+    assert f"📅 {change} · {day}\nRoom 3\n" in message
+    await update(hass, list(reversed(items)), timestamp="later")
+    assert len(calls) == 1
+    await update(hass, items[:2])
+    assert len(calls) == 2 and withdrawn in calls[1]["message"]
+    assert f"• {day}\n" in calls[1]["message"]
 
 
 async def test_helper_baselines_silently_and_recovers_after_unavailability(hass):

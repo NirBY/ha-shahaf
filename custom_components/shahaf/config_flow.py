@@ -1,6 +1,7 @@
 """UI setup, class preferences, reconfiguration and credential recovery."""
 
 from datetime import datetime
+from pathlib import Path
 from uuid import uuid4
 
 import voluptuous as vol
@@ -22,6 +23,7 @@ from .const import (
     CONF_CAMPUS_CODE,
     CONF_CLASS_ID,
     CONF_CLASS_NAME,
+    CONF_DIRECT_PUSH,
     CONF_PREFERRED,
     CONF_REGISTRY_ID,
     CONF_SCAN_INTERVAL,
@@ -29,11 +31,22 @@ from .const import (
     CONF_SCHOOL_NAME,
     DEFAULT_SCAN_INTERVAL,
     DOMAIN,
+    FIREBASE_CONFIG_FILE,
 )
 from .model import TZ, parse_week, sunday
 
 PASSWORD = TextSelector(TextSelectorConfig(type=TextSelectorType.PASSWORD))
 SCHOOL_ID = vol.All(str, vol.Match(r"^\d{6}$"))
+
+
+async def _direct_push_field(hass, options):
+    """Allow disabling an existing subscription even if its config was removed."""
+    enabled = options.get(CONF_DIRECT_PUSH, False)
+    if enabled or await hass.async_add_executor_job(
+        Path(hass.config.path(FIREBASE_CONFIG_FILE)).is_file
+    ):
+        return {vol.Required(CONF_DIRECT_PUSH, default=enabled): bool}
+    return {}
 
 
 def _select(choices):
@@ -175,7 +188,8 @@ class ShahafConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
 
     async def async_step_class(self, user_input=None):
         entry = self._editing
-        preferred = entry.options.get(CONF_PREFERRED, True) if entry else True
+        options = dict(entry.options) if entry else {}
+        preferred = options.get(CONF_PREFERRED, True)
         label = entry.title if entry and entry.title != entry.data[CONF_CLASS_NAME] else ""
         errors = {}
         if user_input is not None:
@@ -205,8 +219,10 @@ class ShahafConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                         }
                     )
                     title = user_input.get(CONF_NAME, label).strip() or school_class["Name"]
-                    options = dict(entry.options) if entry else {}
                     options[CONF_PREFERRED] = user_input.get(CONF_PREFERRED, preferred)
+                    options[CONF_DIRECT_PUSH] = user_input.get(
+                        CONF_DIRECT_PUSH, options.get(CONF_DIRECT_PUSH, False)
+                    )
                     if entry:
                         # Keep device/entity IDs stable even if the old class is re-added.
                         self._data[CONF_REGISTRY_ID] = entry.data.get(
@@ -244,6 +260,7 @@ class ShahafConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 vol.Required(CONF_CLASS_ID): _select((c["Id"], c["Name"]) for c in self._classes),
                 vol.Optional(CONF_NAME): str,
                 vol.Required(CONF_PREFERRED, default=preferred): bool,
+                **await _direct_push_field(self.hass, options),
             }
         )
         return self.async_show_form(
@@ -319,6 +336,7 @@ class ShahafOptionsFlow(config_entries.OptionsFlowWithReload):
                             CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL
                         ),
                     ): vol.All(vol.Coerce(int), vol.Range(min=5, max=1440)),
+                    **await _direct_push_field(self.hass, self.config_entry.options),
                 }
             ),
         )
