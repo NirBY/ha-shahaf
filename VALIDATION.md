@@ -1,5 +1,14 @@
 # Shahaf Timetable validation
 
+## Version 0.4.1
+
+The offline tests use locally generated, authenticated Web Push messages to
+check padded and unpadded headers, additional header parameters and rejection
+of corrupted contents. The Home Assistant tests cover a notification before
+the daily check, a manual refresh between checks, the next day's check, and
+timer cleanup on unload. They also verify that a later interval refresh
+cannot inherit a previous notification's timestamp.
+
 ## Version 0.4.0
 
 Home Assistant's translation loader resolves the setup, preferences and entity

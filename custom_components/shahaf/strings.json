@@ -70,6 +70,7 @@
           "direct_push": "Refresh on direct Shahaf notifications"
         },
         "data_description": {
+          "scan_interval": "Set 1440 for one backup check at 06:00 daily (Home Assistant local time). Direct notifications still trigger a refresh.",
           "direct_push": "Home Assistant receives notifications through Google Firebase without a connected phone. Scheduled checks continue as a backup."
         },
         "description": "Home Assistant suggests your preferred school for another class when the choice is unambiguous. Clearing the mark keeps this timetable active. Use Reconfigure to change classes or Delete to remove this connection."

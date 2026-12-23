@@ -70,11 +70,11 @@ async def wait_until(predicate):
             await asyncio.sleep(0.01)
 
 
-async def setup_class(hass, class_id=6, *, enabled=True):
+async def setup_class(hass, class_id=6, *, enabled=True, **options):
     entry = MockConfigEntry(
         domain=DOMAIN,
         data={**DATA, "class_id": class_id, "class_name": f"Class {class_id}"},
-        options={CONF_DIRECT_PUSH: enabled},
+        options={CONF_DIRECT_PUSH: enabled, **options},
         unique_id=f"123456:1:{class_id}",
     )
     entry.add_to_hass(hass)
@@ -192,7 +192,72 @@ async def test_worker_failure_keeps_polling(hass, client, channels):
     async_fire_time_changed(hass, dt_util.utcnow() + timedelta(minutes=16))
     await hass.async_block_till_done()
     assert client.timetable.await_count == 2
+    assert entry.runtime_data.data["refresh_source"] == "scheduled"
     assert entry.runtime_data.last_update_success
+    assert await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_daily_backup_is_independent_of_push_and_manual_reads(hass, client, channels):
+    entry = await setup_class(hass, scan_interval=1440)
+    await wait_until(lambda: entry.runtime_data.push_status == "connected")
+    coordinator = entry.runtime_data
+    assert coordinator.update_interval is None
+    diag = await async_get_config_entry_diagnostics(hass, entry)
+    assert diag["refresh_minutes"] == 1440
+    assert diag["refresh_source"] == "startup"
+    client.timetable.reset_mock()
+
+    async def advance(when):
+        async_fire_time_changed(hass, when)
+        await hass.async_block_till_done()
+
+    now = dt_util.now()
+    daily = now.replace(hour=6, minute=0, second=0, microsecond=0)
+    if daily <= now:
+        daily += timedelta(days=1)
+    await advance(daily - timedelta(minutes=5))
+    client.timetable.assert_not_awaited()
+    channels[0].message({}, "receipt", None)
+    await wait_until(lambda: client.timetable.await_count == 2)
+    await hass.async_block_till_done()
+    refresh = next(
+        s for s in hass.states.async_all("sensor") if s.entity_id.endswith("last_refresh")
+    )
+    assert refresh.attributes["refresh_source"] == "push"
+    assert refresh.attributes["refresh_push_at"] == coordinator.last_push_at
+    assert refresh.attributes["scan_interval"] == 1440
+    await advance(daily)
+    assert client.timetable.await_count == 4
+    assert coordinator.data["refresh_source"] == "daily"
+    assert coordinator.data["refresh_push_at"] is None
+    assert coordinator.last_push_at == refresh.attributes["refresh_push_at"]
+
+    await advance(daily + timedelta(hours=10))
+    assert client.timetable.await_count == 4
+    await coordinator.async_request_refresh()
+    assert coordinator.data["refresh_source"] == "manual"
+    assert coordinator.data["refresh_push_at"] is None
+    assert client.timetable.await_count == 6
+    await advance(daily + timedelta(days=1))
+    assert client.timetable.await_count == 8
+    assert coordinator.data["refresh_source"] == "daily"
+    assert await hass.config_entries.async_unload(entry.entry_id)
+    await advance(daily + timedelta(days=2))
+    assert client.timetable.await_count == 8
+
+
+async def test_interval_after_push_does_not_claim_another_push(hass, client, channels):
+    entry = await setup_class(hass)
+    await wait_until(lambda: entry.runtime_data.push_status == "connected")
+    client.timetable.reset_mock()
+    channels[0].message({}, "receipt", None)
+    await wait_until(lambda: client.timetable.await_count == 2)
+    assert entry.runtime_data.data["refresh_source"] == "push"
+    async_fire_time_changed(hass, dt_util.utcnow() + timedelta(minutes=16))
+    await hass.async_block_till_done()
+    assert client.timetable.await_count == 4
+    assert entry.runtime_data.data["refresh_source"] == "scheduled"
+    assert entry.runtime_data.data["refresh_push_at"] is None
     assert await hass.config_entries.async_unload(entry.entry_id)
 
 

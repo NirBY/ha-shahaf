@@ -6,11 +6,14 @@ Unofficial integration for **שחף מערכת שעות**, the Android app
 `com.shahafsoft.timetableapp`. Connect directly to Shahaf with the app's student
 login. The integration works with your phone disconnected.
 
-Home Assistant polls Shahaf every **15 minutes** by default. Under **Configure**,
-choose an interval from 5 to 1440 minutes per class, or use **Refresh** to
-check immediately. You can also enable [direct notifications](docs/direct-notifications.md)
-to fetch the latest data when a school notification arrives. A WhatsApp
-automation can send alerts when the refreshed data shows a change.
+Home Assistant checks Shahaf every **15 minutes** by default. Under **Configure**,
+choose an interval of 5–1439 minutes per class or set **1440** for one daily
+check at **06:00** in Home Assistant's time zone. Each class also refreshes
+once on setup or reload. Use **Refresh** to check immediately.
+
+Enable [direct notifications](docs/direct-notifications.md) to fetch the latest
+data when a school notification arrives. A WhatsApp automation can send alerts
+when the refreshed data shows a change.
 
 ## Languages
 
@@ -79,16 +82,20 @@ Under **Settings → Devices & services → Shahaf Timetable**, select the entry
 
 The optional Firebase receiver runs in Home Assistant. Each class gets an
 independent subscription. It works with the phone off and leaves the phone's
-notification settings alone. Scheduled checks continue as a backup.
+notification settings alone. Direct notifications work with any interval.
+In daily mode, they never move the 06:00 check. If a notification is missed,
+Home Assistant may only detect the change at the next daily check.
 
 Supply the Shahaf project's Firebase **client** configuration in
 `/config/shahaf_firebase.json`. Then turn on **Refresh on direct Shahaf
 notifications** during class selection or under **Configure**. This option
 defaults to off. See the [setup and verification guide](docs/direct-notifications.md).
 
-The **Last refresh** sensor reports `push_status` and `last_push_at`.
-The first tracks the connection. The second records a notification received
-in the current session. Actual delivery depends on Shahaf and Firebase.
+On **Last refresh**, check `scan_interval` (minutes), `push_status` (connection)
+and `last_push_at` (latest receipt this session). To verify a successful
+notification refresh, look for `refresh_source: push` and a `refresh_push_at`
+matching the notification's receipt time. Other sources are `startup`, `daily`,
+`scheduled` and `manual`. For those, `refresh_push_at` is null.
 
 ## Entities
 
@@ -140,8 +147,8 @@ for today or later. Messages include the date, periods and original school text;
 parallel groups are not assumed to apply to every student. Unchanged refreshes
 do not resend messages. Startup establishes a baseline, so this example does not
 backfill cancellations published while HA was stopped. A changed or removed and
-later republished notice can send another alert. Detection follows the configured
-refresh interval (15 minutes by default). Delivery depends on GreenAPI connectivity.
+later republished notice can send another alert. Detection runs when the class
+data refreshes. Delivery depends on GreenAPI connectivity.
 
 ### Entities per class
 

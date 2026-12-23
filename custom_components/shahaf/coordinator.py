@@ -1,6 +1,7 @@
 """Refresh current school data even when the following week is not available."""
 
 import logging
+from contextvars import ContextVar
 from datetime import datetime, timedelta
 
 from homeassistant.config_entries import ConfigEntry
@@ -13,23 +14,28 @@ from .const import (
     CONF_CAMPUS_CODE,
     CONF_CLASS_ID,
     CONF_SCAN_INTERVAL,
+    DAILY_SCAN_INTERVAL,
     DEFAULT_SCAN_INTERVAL,
     DOMAIN,
 )
 from .model import TZ, combine_weeks, parse_week, sunday
 
 _LOGGER = logging.getLogger(__name__)
+_ORIGIN: ContextVar[tuple[str, str | None] | None] = ContextVar("shahaf_origin", default=None)
 
 
 class ShahafCoordinator(DataUpdateCoordinator[dict]):
     def __init__(self, hass: HomeAssistant, entry: ConfigEntry, client: ShahafClient) -> None:
+        self.scan_interval = entry.options.get(CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL)
         super().__init__(
             hass,
             _LOGGER,
             config_entry=entry,
             name=DOMAIN,
-            update_interval=timedelta(
-                minutes=entry.options.get(CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL)
+            update_interval=(
+                None
+                if self.scan_interval == DAILY_SCAN_INTERVAL
+                else timedelta(minutes=self.scan_interval)
             ),
         )
         self.client = client
@@ -39,6 +45,30 @@ class ShahafCoordinator(DataUpdateCoordinator[dict]):
         self.receiver = None
         self.push_status = "disabled"
         self.last_push_at: str | None = None
+        self._manual_pending = False
+
+    async def _refresh_for(self, source: str, receipt: str | None = None) -> None:
+        """Queue behind an active read without relabelling that read or dropping this one."""
+        token = _ORIGIN.set((source, receipt))
+        try:
+            await self.async_refresh()
+        finally:
+            _ORIGIN.reset(token)
+
+    async def async_refresh_from_push(self) -> None:
+        """Bind this receipt to its own read, even if another read is in progress."""
+        # The receiver already coalesces bursts before requesting this read.
+        await self._refresh_for("push", self.last_push_at)
+
+    async def async_daily_refresh(self, _now: datetime) -> None:
+        """Run the daily backup even if the notification listener is offline."""
+        if not self.hass.is_stopping and not self.entry.pref_disable_polling:
+            await self._refresh_for("daily")
+
+    async def async_request_refresh(self) -> None:
+        """Track button and update_entity requests through HA's debounce timer."""
+        self._manual_pending = True
+        await super().async_request_refresh()
 
     async def _week(self, week):
         payload = await self.client.timetable(
@@ -53,6 +83,16 @@ class ShahafCoordinator(DataUpdateCoordinator[dict]):
         return data
 
     async def _async_update_data(self) -> dict:
+        if origin := _ORIGIN.get():
+            # Do not let HA's next interval timer inherit this task's origin.
+            _ORIGIN.set(None)
+            source, push_at = origin
+        else:
+            source = "manual" if self._manual_pending else "scheduled"
+            if not self.data:
+                source = "startup"
+            push_at = None
+        self._manual_pending = False
         today = datetime.now(TZ).date()
         week = sunday(today)
         try:
@@ -85,6 +125,8 @@ class ShahafCoordinator(DataUpdateCoordinator[dict]):
         self.last_failure = None
         return {
             **first,
+            "refresh_source": source,
+            "refresh_push_at": push_at,
             "next_week_status": next_status,
             "fetched_at": datetime.now(TZ).isoformat(),
         }

@@ -30,7 +30,9 @@ PUSH_DELAY = 2
 
 def _load_config(path):
     """Load only client configuration. Never accept a server key or custom endpoint."""
-    from firebase_messaging import FcmPushClient, FcmRegisterConfig
+    from firebase_messaging import FcmRegisterConfig
+
+    from .fcm import ShahafFcmPushClient
 
     cfg = json.loads(Path(path).read_text(encoding="utf-8"))
     required = {"project_id", "app_id", "messaging_sender_id", "api_key"}
@@ -43,7 +45,7 @@ def _load_config(path):
         or not cfg["app_id"].startswith(f"1:{cfg['messaging_sender_id']}:")
     ):
         raise ValueError("Invalid Firebase client configuration")
-    return FcmPushClient, FcmRegisterConfig(**cfg)
+    return ShahafFcmPushClient, FcmRegisterConfig(**cfg)
 
 
 def _store(hass, entry_id):
@@ -134,7 +136,7 @@ class DirectReceiver:
             await asyncio.sleep(PUSH_DELAY)
             self._pending = False
             if self._active:
-                await self.coordinator.async_request_refresh()
+                await self.coordinator.async_refresh_from_push()
 
     async def _run(self):
         delay = 60

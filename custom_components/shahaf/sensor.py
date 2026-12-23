@@ -69,6 +69,9 @@ class ShahafSensor(ShahafEntity, SensorEntity):
         elif self.key == "last_refresh":
             attrs["push_status"] = self.coordinator.push_status
             attrs["last_push_at"] = self.coordinator.last_push_at
+            attrs["refresh_source"] = data["refresh_source"]
+            attrs["refresh_push_at"] = data["refresh_push_at"]
+            attrs["scan_interval"] = self.coordinator.scan_interval
         else:
             if self.key == "changes":
                 attrs["changes_available"] = data["changes_available"]

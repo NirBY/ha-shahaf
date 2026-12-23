@@ -29,6 +29,7 @@ from .const import (
     CONF_SCAN_INTERVAL,
     CONF_SCHOOL_ID,
     CONF_SCHOOL_NAME,
+    DAILY_SCAN_INTERVAL,
     DEFAULT_SCAN_INTERVAL,
     DOMAIN,
     FIREBASE_CONFIG_FILE,
@@ -335,7 +336,7 @@ class ShahafOptionsFlow(config_entries.OptionsFlowWithReload):
                         default=self.config_entry.options.get(
                             CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL
                         ),
-                    ): vol.All(vol.Coerce(int), vol.Range(min=5, max=1440)),
+                    ): vol.All(vol.Coerce(int), vol.Range(min=5, max=DAILY_SCAN_INTERVAL)),
                     **await _direct_push_field(self.hass, self.config_entry.options),
                 }
             ),

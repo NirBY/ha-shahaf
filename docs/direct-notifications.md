@@ -29,10 +29,19 @@ active even if registration fails or a notification never arrives.
    class and open **Configure**. Turn on **Refresh on direct Shahaf
    notifications**. The checkbox is also available when choosing a new class.
    If the file is absent, only classes with an existing subscription show it.
-4. Check the class's **Last refresh** sensor. Scheduled checks have their own
-   interval, so you can leave them enabled at the existing setting.
+4. Choose the class's check interval under **Configure**. The default is
+   **15 minutes**. Values from 5 to 1439 set the interval in minutes.
+   Select **1440** for one scheduled check every day at **06:00** in
+   Home Assistant's time zone.
+
+Direct notifications still trigger a refresh in daily mode and leave the
+06:00 check in place. If a notification is missed, a change may go undetected
+until the next daily check. Setup and each reload also fetch data once.
+Press **Refresh** for an immediate manual check.
 
 ## Verify the connection
+
+Open the class's **Last refresh** sensor.
 
 | Sensor attribute | Meaning |
 | --- | --- |
@@ -41,6 +50,9 @@ active even if registration fails or a notification never arrives.
 | `push_status: connected` | Shahaf accepted the registration and the Firebase connection logged in. |
 | `push_status: retrying` | A connection or registration failed. Home Assistant will try again. |
 | `last_push_at` | Time of the last notification received since this class loaded. It starts empty. |
+| `scan_interval` | Configured interval in minutes. The value `1440` selects the daily check. |
+| `refresh_source` | Latest successful refresh trigger. Values are `startup` (setup or reload), `daily` (06:00), `scheduled` (shorter interval), `manual` or `push`. |
+| `refresh_push_at` | Receipt time of the notification that triggered the latest successful refresh. Null for every other source. |
 
 To verify actual delivery, listen for `shahaf_notification` in **Developer
 tools → Events** and wait for a real school notification. The event contains
@@ -50,10 +62,12 @@ that the independent client does not. A successful connection alone cannot
 confirm delivery.
 
 Home Assistant groups notifications arriving within two seconds, then reads
-the affected class's published data. Check the **Last refresh** timestamp and
-**Schedule changes** sensor. The [WhatsApp blueprint](lesson-change-alerts.md)
-compares the published notices and skips unchanged data. It never forwards a
-Firebase message directly.
+the affected class's published data. Verify that **Last refresh** advanced
+after receipt, `refresh_source` is `push` and `refresh_push_at` matches the
+event's `received_at` (the latest receipt in a burst). Check that **Schedule
+changes** is available and its `last_update` matches that refresh. The
+[WhatsApp blueprint](lesson-change-alerts.md) compares published notices
+and skips unchanged data. It never forwards a Firebase message directly.
 
 Turning off the option stops the local listener and requests removal of that
 class's subscription. Deleting the class also removes the saved receiver

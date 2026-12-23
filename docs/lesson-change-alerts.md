@@ -37,11 +37,16 @@ cancellation alerts.
 
 ## Delivery and catch-up
 
-Home Assistant checks Shahaf every 15 minutes by default. The class's
-**Configure** menu lets you reduce the interval to 5 minutes. The automation
-runs when the sensor updates. The optional [direct receiver](direct-notifications.md)
-can trigger an earlier refresh for that class. Only changes in the published
-data can generate a WhatsApp digest.
+Home Assistant checks Shahaf every 15 minutes by default. In **Configure**,
+choose 5–1439 minutes or set **1440** for one daily check at **06:00** in
+Home Assistant's time zone. The optional [direct receiver](direct-notifications.md)
+still refreshes the class when a notification arrives. In daily mode, a missed
+notification can delay detection until the next daily check.
+
+On **Last refresh**, `refresh_source: push` and a matching `refresh_push_at`
+confirm that a notification triggered a successful refresh. The automation
+checks **Schedule changes** when that sensor updates. A notification alone
+doesn't generate a WhatsApp digest.
 
 One digest covers changes in the latest refresh. It includes the date, period,
 class and original notice text. An edited or withdrawn notice may trigger a
