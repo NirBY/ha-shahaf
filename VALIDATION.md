@@ -1,5 +1,17 @@
 # Shahaf Timetable validation
 
+## Release packaging from 0.4.2
+
+Run `python script/build_release.py` from a checkout of the validated commit.
+It uses the committed integration directory as the archive root and verifies
+the Marketplace filename, integration name, domain and essential files.
+Attach `dist/shahaf.zip` to the matching GitHub release before publishing it.
+Marketplace and HACS extract the ZIP directly into `custom_components/shahaf/`.
+
+GitHub counts downloads of each release asset separately. These counts include
+repeat downloads and updates. They cannot identify unique installations or
+recover previous installs from source archives.
+
 ## Version 0.4.1
 
 The offline tests use locally generated, authenticated Web Push messages to

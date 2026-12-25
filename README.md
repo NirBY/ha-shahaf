@@ -1,10 +1,27 @@
-# Shahaf Timetable for Home Assistant
+# Shahaf Timetable for Home Assistant · שחף מערכת שעות
 
-English · [עברית](README.he.md) · [العربية](README.ar.md) · [Русский](README.ru.md) · [Українська](README.uk.md)
+English · [עברית](https://github.com/NirBY/ha-shahaf/blob/main/README.he.md) · [العربية](https://github.com/NirBY/ha-shahaf/blob/main/README.ar.md) · [Русский](https://github.com/NirBY/ha-shahaf/blob/main/README.ru.md) · [Українська](https://github.com/NirBY/ha-shahaf/blob/main/README.uk.md)
 
-Unofficial integration for **שחף מערכת שעות**, the Android app
-`com.shahafsoft.timetableapp`. Connect directly to Shahaf with the app's student
-login. The integration works with your phone disconnected.
+See your child's **school timetable**, **schedule changes** and **exams and events**
+in separate Home Assistant calendars. Display only changes on a family dashboard
+or use the GreenAPI blueprints for WhatsApp alerts about cancellations and substitutions.
+
+משתמשים באפליקציית שחף מערכת שעות בבית הספר? הציגו ב־Home Assistant יומנים
+נפרדים לשיעורים, לשינויים ולאירועים כולל מבחנים. אפשר לקבל התראות על ביטולי שיעורים והחלפות מורים.
+
+This unofficial integration connects directly to Shahaf in Israel with the
+student login for [שחף מערכת שעות on Google Play](https://play.google.com/store/apps/details?id=com.shahafsoft.timetableapp&hl=he).
+You can leave the phone off. Requires Home Assistant **2026.2 or newer**.
+
+<!-- ha-marketplace:exclude-start -->
+
+[![Open Shahaf in Home Assistant Marketplace](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=NirBY&repository=ha-shahaf&category=integration)
+
+[Installation instructions](#install) · [הוראות התקנה בעברית](README.he.md#התקנה)
+
+<!-- ha-marketplace:exclude-end -->
+
+## Refresh and notifications
 
 Home Assistant checks Shahaf every **15 minutes** by default. Under **Configure**,
 choose an interval of 5–1439 minutes per class or set **1440** for one daily
@@ -23,13 +40,14 @@ for setup forms. Shared calendar titles use the server language. Choose the
 WhatsApp alert language separately in each automation. Names, subjects, period
 headings and school notices keep their original wording.
 
+<!-- ha-marketplace:exclude-start -->
+
 ## Install
 
-Requires Home Assistant **2026.2 or newer**.
+[Open Shahaf in Marketplace or HACS](https://my.home-assistant.io/redirect/hacs_repository/?owner=NirBY&repository=ha-shahaf&category=integration).
+If search does not show **Shahaf Timetable (שחף מערכת שעות)**, add it by link.
 
 ### Marketplace (Home Assistant 2026.11 and newer)
-
-[Open Shahaf in your Marketplace](https://my.home-assistant.io/redirect/marketplace_repository/?owner=NirBY&repository=ha-shahaf&category=integration)
 
 Open **Settings → Marketplace → Add from link** and enter
 `https://github.com/NirBY/ha-shahaf`. Select **Add**, then **Install**. Connect
@@ -43,21 +61,24 @@ repository format. See the [official Marketplace guide](https://www.home-assista
 
 1. In HACS, open **⋮ → Custom repositories**.
 2. Add `https://github.com/NirBY/ha-shahaf`, category **Integration**.
-3. Download **Shahaf Timetable** and restart Home Assistant.
-4. Open **Settings → Devices & services → Add integration → Shahaf Timetable**.
-5. Enter the school ID (סמל מוסד), username and password. Select the campus and
-   class, and optionally give it a label such as the child's name.
-
-This repository supports HACS custom installation. It is not yet included in
-HACS's default searchable catalog. Default-catalog inclusion needs a separate
-submission and review.
+3. Download **Shahaf Timetable (שחף מערכת שעות)** and restart Home Assistant.
 
 ### Manual installation
 
-Copy the `custom_components/shahaf` directory to
-`/config/custom_components/shahaf`, restart Home Assistant, then follow steps 4–5.
-The release ZIP contains `custom_components/shahaf` and can be extracted into
-the Home Assistant configuration directory. HACS itself is optional.
+Download [shahaf.zip](https://github.com/NirBY/ha-shahaf/releases/latest/download/shahaf.zip)
+from the latest release. Extract its contents into `/config/custom_components/shahaf/`
+and restart Home Assistant. Check that `manifest.json` is directly in that folder.
+Older versioned archives through v0.4.1 already include `custom_components/shahaf/`
+and are extracted into `/config/`.
+
+<!-- ha-marketplace:exclude-end -->
+
+## Connect a class
+
+If setup doesn't open after installation, go to **Settings → Devices & services
+→ Add integration** and search for **Shahaf** or **שחף**. Use the school ID
+(סמל מוסד), username and password from the student app. Select a campus and
+class, then optionally give it a label such as the child's name.
 
 ### Preferred schools and classes
 

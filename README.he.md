@@ -2,8 +2,15 @@
 
 [English](README.md) · עברית · [العربية](README.ar.md) · [Русский](README.ru.md) · [Українська](README.uk.md)
 
-אינטגרציה לא רשמית לאפליקציה `com.shahafsoft.timetableapp`.
-החיבור ישיר לשירות שחף, ואין צורך להשאיר טלפון מחובר.
+הציגו ב־Home Assistant את מערכת השעות הכיתתית ואת השינויים שבית הספר מפרסם.
+לכל כיתה יש יומן שיעורים, יומן שינויים ויומן מבחנים ואירועים.
+אפשר להציג בלוח המשפחתי רק שינויים ולקבל התראות
+WhatsApp על ביטולי שיעורים והחלפות מורים באמצעות GreenAPI.
+
+זהו חיבור לא רשמי לשירות [שחף מערכת שעות לתלמידים](https://play.google.com/store/apps/details?id=com.shahafsoft.timetableapp&hl=he).
+משתמשים בפרטי הכניסה של התלמיד ואין צורך להשאיר טלפון מחובר.
+
+[פתיחת שחף ב־Marketplace או ב־HACS](https://my.home-assistant.io/redirect/hacs_repository/?owner=NirBY&repository=ha-shahaf&category=integration)
 
 כברירת מחדל Home Assistant בודק אם פורסמו שינויים כל 15 דקות. תחת **הגדרה**
 אפשר לבחור לכל כיתה מרווח של 5 עד 1439 דקות או להגדיר **1440** לבדיקה אחת
@@ -16,22 +23,22 @@
 
 ## התקנה
 
-ב-Home Assistant ‏2026.11 ומעלה: **הגדרות → Marketplace → הוספה מקישור**,
-הזינו `https://github.com/NirBY/ha-shahaf` ובחרו הוספה והתקנה.
-ה-Marketplace מחליף את HACS בגרסאות אלה.
+נדרשת גרסת Home Assistant ‏2026.2 ומעלה. חפשו **שחף מערכת שעות** או
+**Shahaf Timetable**. אם שחף לא מופיע בחיפוש, השתמשו בקישור ההתקנה למעלה
+או הוסיפו את המאגר ידנית לפי הגרסה שלכם.
 
-[פתיחה ב-Marketplace](https://my.home-assistant.io/redirect/marketplace_repository/?owner=NirBY&repository=ha-shahaf&category=integration)
+- **Marketplace מגרסה 2026.11** — בחרו **הגדרות ← Marketplace ← הוספה מקישור**,
+  הזינו `https://github.com/NirBY/ha-shahaf` ובחרו הוספה והתקנה.
+- **HACS בגרסאות קודמות** — בתפריט **⋮ ← מאגרים מותאמים אישית**, הוסיפו את
+  `https://github.com/NirBY/ha-shahaf` מסוג **Integration**, התקינו והפעילו מחדש
+  את Home Assistant.
+- **התקנה ידנית** — הורידו את [shahaf.zip](https://github.com/NirBY/ha-shahaf/releases/latest/download/shahaf.zip)
+  וחלצו את תוכנו לתוך `/config/custom_components/shahaf/`. ודאו שהקובץ
+  `manifest.json` נמצא ישירות בתיקייה זו והפעילו מחדש את Home Assistant.
 
-ב-HACS: בתפריט **⋮ → מאגרים מותאמים אישית**, הוסיפו את
-`https://github.com/NirBY/ha-shahaf` מסוג **Integration**, התקינו והפעילו מחדש
-את Home Assistant. המאגר אינו מופיע עדיין בקטלוג ברירת המחדל של HACS.
-
-אפשר גם להעתיק את `custom_components/shahaf` אל
-`/config/custom_components/shahaf` ולהפעיל מחדש.
-
-לאחר מכן: **הגדרות → מכשירים ושירותים → הוספת אינטגרציה → Shahaf Timetable**.
-הזינו סמל מוסד, שם משתמש וסיסמה, בחרו בית ספר וכיתה והגדירו תווית.
-לכל כיתה נוספת מוסיפים חיבור נוסף. נדרשת גרסת Home Assistant ‏2026.2 ומעלה.
+אם מסך ההגדרה לא נפתח אוטומטית, עברו אל **הגדרות ← מכשירים ושירותים ←
+הוספת אינטגרציה** וחפשו **שחף** או **Shahaf**. הזינו סמל מוסד, שם משתמש
+וסיסמה, בחרו בית ספר וכיתה והגדירו תווית. לכל כיתה נוספת מוסיפים חיבור נוסף.
 
 ## בתי ספר וכיתות מועדפים
 
